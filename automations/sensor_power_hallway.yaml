@@ -1,0 +1,27 @@
+meta:
+  id: "sensor_power_hallway"
+  name: "Power Hallway Socket"
+  description: "Switches the Hallway socket on at 16:00 and off at 20:00."
+  enabled: true
+  example_payload:
+    scheduled_at: "2026-11-13T16:00:00+01:00"
+
+trigger:
+  type: cron
+  schedule: "0 0 16,20 * * *"
+  timezone: Europe/Berlin
+
+actions:
+  decide:
+    type: lua
+    code: |
+      -- scheduled_at is local time of `timezone`, e.g. 2026-11-13T16:00:00+01:00
+      local hour = tonumber(payload.scheduled_at:sub(12, 13))
+      return { state = hour < 20 and "ON" or "OFF" }
+    next: publish_state
+
+  publish_state:
+    type: mqtt_publish
+    topic: zigbee2mqtt/sensor:power:flur/set
+    payload: '{"state":"{{ steps.decide.state }}"}'
+    qos: 1
