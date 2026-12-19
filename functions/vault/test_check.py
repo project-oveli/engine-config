@@ -1,8 +1,8 @@
 """Tests for the Vault seal status check."""
 
 from types import SimpleNamespace
-import check
 from oveli.testing import context
+from . import check
 
 
 def test_reads_title(monkeypatch):
