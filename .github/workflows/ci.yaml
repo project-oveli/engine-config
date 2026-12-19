@@ -26,7 +26,15 @@ jobs:
           python-version: 3.15
           cache: pip
 
+      - uses: actions/checkout@v7
+        with:
+          repository: project-oveli/oveli-engine
+          branch: dev
+          path: sdk/python
+          ssh-key: ${{ secrets.SDK_DEPLOY_KEY }}
+
+      - run: pip install ./sdk/python
       - run: pip install -r functions/vault/requirements.txt
       - run: pip install pytest pylint
-      - run: pytest .
-      - run: pylint .
+      - run: pytest . --ignore=sdk
+      - run: pylint . --ignore=sdk
