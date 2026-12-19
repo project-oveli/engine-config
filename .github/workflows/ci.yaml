@@ -28,5 +28,5 @@ jobs:
 
       - run: pip install -r functions/vault/requirements.txt
       - run: pip install pytest pylint
-      - run: pylint .
       - run: pytest .
+      - run: pylint .
