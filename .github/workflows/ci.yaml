@@ -30,7 +30,7 @@ jobs:
         with:
           repository: project-oveli/oveli-engine
           ref: dev
-          path: sdk/python
+          path: .oveli-engine
           ssh-key: ${{ secrets.SDK_DEPLOY_KEY }}
 
       - run: pip install ./.oveli-engine/sdk/python
