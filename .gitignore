@@ -5,3 +5,7 @@ core.yaml
 core.yml
 secrets/*
 !secrets/.gitkeep
+
+__pycache__/
+.pytest_cache/
+.venv/

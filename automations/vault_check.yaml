@@ -1,0 +1,79 @@
+meta:
+  id: check_vault_for_seal_status
+  name: Check Vault for Seal Status
+  description: Checks the Vault server for its seal status every 15 minutes.
+  enabled: true
+  example_payload:
+    url: "https://vault.example.com"
+
+trigger:
+  type: cron
+  schedule: "*/15 * * * *"
+
+mode: single
+
+actions:
+  check_vault_status:
+    type: function
+    runtime: python
+    file: vault/check.py
+    input:
+      url: "{{ vars.vault.url }}"
+    read_only: true # only reads: also runs in "Run dry"
+    timeout_ms: 20000
+    next: build
+
+  build:
+    type: lua
+    code: |
+      local r = steps.check_vault_status
+      local status
+      if r.error then status = "error"
+      elseif r.sealed then status = "sealed"
+      elseif r.initialized == false then status = "uninitialized"
+      else status = "ok" end
+
+      -- Only on a change; the first run counts as "ok" before
+      local last = state.get("last_status") or "ok"
+      if status == last then return { send = false, status = status } end
+
+      local keys = tostring(r.progress or 0) .. "/" .. tostring(r.threshold or "?")
+      local texts = {
+        sealed        = { "🔒 Vault is sealed", r.url .. " · unseal keys " .. keys },
+        error         = { "⚠️ Vault unreachable", (r.error or ""):sub(1, 200) },  -- FCM: 4 KB max
+        uninitialized = { "⚠️ Vault not initialized", r.url },
+        ok            = { "✅ Vault is unsealed again", r.url .. " (was " .. last .. ")" },
+      }
+      local t = texts[status]
+      return { send = true, status = status, title = t[1], body = t[2] }
+    next: should_send
+
+  should_send:
+    type: condition
+    condition: steps.build.send
+    then: send_push
+
+  send_push:
+    type: http
+    method: POST
+    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
+    auth:
+      type: google_service_account
+      credentials: config/secrets/firebase-service-account.json
+      scopes:
+        - https://www.googleapis.com/auth/firebase.messaging
+    retries: 2
+    body:
+      message:
+        topic: automations
+        notification:
+          title: "{{ steps.build.title }}"
+          body: "{{ steps.build.body }}"
+        android:
+          priority: high
+    next: remember
+
+  # Only after the push went out: a failed push is retried on the next check
+  remember:
+    type: lua
+    code: state.set("last_status", steps.build.status)
