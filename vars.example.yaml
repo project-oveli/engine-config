@@ -1,0 +1,35 @@
+# Values of this deployment, available as `vars` in Lua and templates
+# (`{{ vars.prusa.host }}`). Copy to config/vars.yaml (ignored by git) and fill in.
+# Secrets do not belong here: use env('OVELI_...') for them.
+
+# Firebase project that sends the push notifications (project_id of the
+# service account key in config/secrets/)
+firebase:
+  project_id: <project-name>
+
+# Cameras whose Frigate reviews are pushed (frigate_review_push.yaml)
+frigate:
+  push_cameras: [<camera-id>]
+  # optional: title of a push without labels, default "Motion"
+  # motion_title: Bewegung
+
+# PrusaLink of the printer (prusa_core_one_plus_gen2_indx_8t.yaml)
+prusa:
+  host: <prusa-ip>
+  # shown in the push notification
+  printer_name: <printer-name>
+  # Frigate camera the app shows with the notification
+  camera: <camera-id>
+
+# Location of the PV system (solar_forecast.yaml)
+location:
+  latitude: <latitude>
+  longitude: <longitude>
+
+# PV system (solar_forecast.yaml)
+solar:
+  panel_capacity_wp: 1780 # e.g. 4 x 445 Wp
+  inverter_max_w: 800
+  # all losses together (modules, cables, inverter, soiling, low sun),
+  # fitted against measured output
+  efficiency: 0.71

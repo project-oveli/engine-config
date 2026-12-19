@@ -1,0 +1,7 @@
+.DS_Store
+vars.yaml
+vars.yml
+core.yaml
+core.yml
+secrets/*
+!secrets/.gitkeep
