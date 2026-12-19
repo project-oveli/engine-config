@@ -2,7 +2,6 @@ from types import SimpleNamespace
 import check
 from oveli.testing import context
 
-HTML = "<html><head><title>Hi</title></head><body>Hello</body></html>"
 
 def test_reads_title(monkeypatch):
     fake = SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"sealed": True, "initialized": True, "progress": 0, "t": 3})
