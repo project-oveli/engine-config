@@ -52,7 +52,12 @@ def check(entry: str, warn_days: int, ca: str | None) -> dict:
     # The smallest limit that is reached: 14, 7, 3 or 1 days
     reached = [limit for limit in (warn_days, 7, 3, 1) if days <= limit]
     stage = str(min(reached)) if reached else "ok"
-    return {"name": name, "stage": stage, "days": int(days), "text": f"{name}: {int(days)} days left"}
+    return {
+        "name": name,
+        "stage": stage,
+        "days": int(days),
+        "text": f"{name}: {int(days)} days left"
+    }
 
 
 def handle(variables: dict, ctx: Context):
@@ -64,12 +69,13 @@ def handle(variables: dict, ctx: Context):
 
     previous = ctx.state.get("stages") or {}
     for result in results:
-        print(f"{result['text']} ({result['stage']})")  # shown in the step's logs
+        print(f"{result['text']} ({result['stage']})")
     news = [r for r in results if r["stage"] not in ("ok", previous.get(r["name"]))]
 
     return {
         "send": bool(news),
-        "title": "🔐 Certificate problem" if len(news) == 1 else f"🔐 {len(news)} certificate problems",
+        "title": "🔐 Certificate problem"
+            if len(news) == 1 else f"🔐 {len(news)} certificate problems",
         "body": "\n".join(r["text"] for r in news)[:MAX_BODY_CHARS],
         "stages": {r["name"]: r["stage"] for r in results},
         "results": results,

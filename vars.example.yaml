@@ -33,3 +33,17 @@ solar:
   # all losses together (modules, cables, inverter, soiling, low sun),
   # fitted against measured output
   efficiency: 0.71
+
+# Vault server (vault_check.yaml, certificate_expiry.yaml)
+vault:
+  url: <vault-url>
+
+# Optional: limits of zigbee_health.yaml, these are the defaults
+# zigbee:
+#   silent_hours: 25  # a device without a message for this long is reported
+#   low_battery: 20   # percent
+
+# Optional: hosts of certificate_expiry.yaml (host, host:port or URL),
+# default: only vault.url
+# certificates:
+#   hosts: [<host>, "<host>:8883"]
