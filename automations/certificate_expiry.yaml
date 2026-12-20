@@ -1,0 +1,66 @@
+# Push before TLS certificates expire: at 14, 7, 3 and 1 days left, and when a
+# certificate is invalid or its host unreachable. Each stage is reported once.
+#
+# Hosts come from vars.yaml (`host`, `host:port` or a URL); without them only
+# the Vault server is checked:
+#   certificates:
+#     hosts: [vault.example.com, "broker.example.com:8883"]
+
+meta:
+  id: certificate_expiry
+  name: Certificate expiry
+  description: Warns before TLS certificates expire, checked every day at 09:00.
+  enabled: true
+  example_payload:
+    certificates:
+      hosts: [vault.example.com, "broker.example.com:8883"]
+
+trigger:
+  type: cron
+  schedule: "0 9 * * *"
+  timezone: Europe/Berlin
+
+mode: single
+
+actions:
+  check_certificates:
+    type: function
+    runtime: python
+    file: certificates/expiry.py
+    input:
+      hosts: "{{ (vars['certificates'] or {}).hosts or { vars.vault.url } }}"
+      warn_days: 14
+    read_only: true # only reads: also runs in "Run dry"
+    timeout_ms: 60000
+    next: should_send
+
+  should_send:
+    type: condition
+    condition: steps.check_certificates.send
+    then: send_push
+    else: remember
+
+  send_push:
+    type: http
+    method: POST
+    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
+    auth:
+      type: google_service_account
+      credentials: config/secrets/firebase-service-account.json
+      scopes:
+        - https://www.googleapis.com/auth/firebase.messaging
+    retries: 2
+    body:
+      message:
+        topic: automations
+        notification:
+          title: "{{ steps.check_certificates.title }}"
+          body: "{{ steps.check_certificates.body }}"
+        android:
+          priority: high
+    next: remember
+
+  # Only after the push went out: a failed push is retried the next day
+  remember:
+    type: lua
+    code: state.set("stages", steps.check_certificates.stages)
