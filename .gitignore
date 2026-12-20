@@ -2,6 +2,7 @@
 vars.yaml
 vars.yml
 core.yaml
+core.example.yaml
 core.yml
 secrets/*
 !secrets/.gitkeep
