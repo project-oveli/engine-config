@@ -1,0 +1,206 @@
+# Low batteries (weekly summary) and silent devices (hourly check) of Zigbee2MQTT.
+#
+# Both are one automation because state is not shared between automations. There
+# is no cron trigger: every device message records the device, and the first one
+# after an hour also runs the checks. If all devices stop at once (Zigbee2MQTT
+# down), nothing triggers the check, so that case is not reported.
+#
+# A device is known after its first message. Names with a `/` are not matched.
+# Optional settings in vars.yaml: zigbee.silent_hours, zigbee.low_battery.
+
+meta:
+  id: zigbee_health
+  name: Zigbee health
+  description: Reports silent Zigbee devices, and low batteries once a week.
+  enabled: true
+  # A test records no device; it runs both checks on what is known so far.
+  example_payload: {}
+
+# Messages that only update the state are not kept as runs.
+history:
+  skip_idle: true
+
+trigger:
+  type: mqtt
+  topic: zigbee2mqtt/+
+
+# One run at a time: every run reads and writes the same device list.
+mode: queued
+
+actions:
+  collect:
+    type: lua
+    code: |
+      local HOUR = 3600 * 1000
+      local DAY = 24 * HOUR
+      local MAX_NAMES = 10 -- per push
+
+      local options = vars["zigbee"] or {}
+      -- Battery devices may only report once a day
+      local silent_after = (options.silent_hours or 25) * HOUR
+      local low_battery = options.low_battery or 20
+
+      local now = now_ms()
+      local test = trigger.kind == "test"
+      local devices = state.get("devices") or {}
+      local last_check = state.get("last_check")
+      local changed = false
+
+      -- After a long pause (engine or broker down) the devices were not silent,
+      -- we just did not hear them: do not count that time.
+      if not test and last_check and now - last_check > 6 * HOUR then
+        for _, device in pairs(devices) do
+          device.seen = math.min(now, device.seen + (now - last_check))
+        end
+        changed = true
+      end
+
+      -- Only devices send linkquality, groups and the bridge do not
+      if not test and type(payload) == "table" and payload.linkquality ~= nil then
+        local name = trigger.detail:match("([^/]+)$")
+        local device = devices[name]
+        if not device then
+          device = { seen = now }
+          devices[name] = device
+          changed = true
+        end
+        -- Not every message is written, 10 minutes are precise enough
+        if device.silent or now - device.seen > 10 * 60 * 1000 then
+          device.seen = now
+          device.silent = nil
+          changed = true
+        end
+        local battery = type(payload.battery) == "number" and payload.battery or nil
+        if battery and battery ~= device.battery then
+          device.battery = battery
+          changed = true
+        end
+        -- Some devices only say whether the battery is low
+        local low = payload.battery_low
+        if type(low) == "boolean" and low ~= (device.battery_low or false) then
+          device.battery_low = low or nil
+          changed = true
+        end
+      end
+
+      local due = test or not last_check or now - last_check >= HOUR
+      local silent, batteries = {}, {}
+      if due then
+        for name, device in pairs(devices) do
+          local age = now - device.seen
+          if age > 30 * DAY then
+            devices[name] = nil -- removed or renamed
+            changed = true
+          else
+            if age > silent_after and not device.silent then
+              table.insert(silent, { name = name, text = name .. " (" .. age // HOUR .. " h)", order = -age })
+            end
+            if device.battery and device.battery <= low_battery then
+              table.insert(batteries, { text = name .. " (" .. device.battery .. " %)", order = device.battery })
+            elseif device.battery_low then
+              table.insert(batteries, { text = name .. " (low)", order = 0 })
+            end
+          end
+        end
+      end
+
+      if changed then state.set("devices", devices) end
+      if due and not test then state.set("last_check", now) end
+
+      local function summary(list)
+        table.sort(list, function(a, b)
+          if a.order ~= b.order then return a.order < b.order end
+          return a.text < b.text
+        end)
+        local texts = {}
+        for i = 1, math.min(#list, MAX_NAMES) do texts[i] = list[i].text end
+        if #list > MAX_NAMES then table.insert(texts, "+" .. (#list - MAX_NAMES) .. " more") end
+        return table.concat(texts, ", ")
+      end
+
+      -- Sunday from 17:00 UTC (18:00 in winter, 19:00 in summer), once a week.
+      -- 1970-01-01 was a Thursday.
+      local is_sunday = (now // DAY + 4) % 7 == 0
+      local evening = now % DAY >= 17 * HOUR
+      local last_report = state.get("last_battery_report") or 0
+      local report_due = test or (is_sunday and evening and now - last_report > 6 * DAY)
+
+      local result = {
+        send_silent = #silent > 0,
+        silent_title = "📡 Silent Zigbee devices: " .. #silent,
+        silent_body = summary(silent),
+        send_battery = #batteries > 0 and report_due,
+        battery_title = "🪫 Low batteries: " .. #batteries,
+        battery_body = summary(batteries),
+      }
+      if #silent > 0 then
+        result.silent_names = {}
+        for i, entry in ipairs(silent) do result.silent_names[i] = entry.name end
+      end
+      return result
+    next: [silent_found, battery_found]
+
+  silent_found:
+    type: condition
+    condition: steps.collect.send_silent
+    then: push_silent
+
+  push_silent:
+    type: http
+    method: POST
+    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
+    auth:
+      type: google_service_account
+      credentials: config/secrets/firebase-service-account.json
+      scopes:
+        - https://www.googleapis.com/auth/firebase.messaging
+    retries: 2
+    body:
+      message:
+        topic: automations
+        notification:
+          title: "{{ steps.collect.silent_title }}"
+          body: "{{ steps.collect.silent_body }}"
+        android:
+          priority: high
+    next: remember_silent
+
+  # Only after the push went out: a failed push is retried on the next check.
+  # The mark is removed when the device reports again.
+  remember_silent:
+    type: lua
+    code: |
+      local devices = state.get("devices") or {}
+      for _, name in ipairs(steps.collect.silent_names) do
+        if devices[name] then devices[name].silent = true end
+      end
+      state.set("devices", devices)
+
+  battery_found:
+    type: condition
+    condition: steps.collect.send_battery
+    then: push_battery
+
+  push_battery:
+    type: http
+    method: POST
+    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
+    auth:
+      type: google_service_account
+      credentials: config/secrets/firebase-service-account.json
+      scopes:
+        - https://www.googleapis.com/auth/firebase.messaging
+    retries: 2
+    body:
+      message:
+        topic: automations
+        notification:
+          title: "{{ steps.collect.battery_title }}"
+          body: "{{ steps.collect.battery_body }}"
+    next: remember_battery
+
+  remember_battery:
+    type: lua
+    code: |
+      -- A test must not replace the weekly report
+      if trigger.kind ~= "test" then state.set("last_battery_report", now_ms()) end
