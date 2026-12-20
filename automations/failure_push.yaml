@@ -1,0 +1,54 @@
+# Push when any automation starts failing and when it works again.
+# Fires once per outage, not for every failed run.
+
+meta:
+  id: failure_push
+  name: Failure push
+  description: Sends a push when an automation starts failing and when it works again.
+  enabled: true
+  example_payload:
+    event: failed
+    automation_id: public_ip
+    automation_name: Public IP
+    error: "action `fetch_ip` failed: request failed"
+
+trigger:
+  type: run_failed
+  # automations: [public_ip]   # default: all
+  recovered: true
+
+actions:
+  build:
+    type: lua
+    code: |
+      if payload.event == "failed" then
+        return {
+          title = "⚠️ " .. payload.automation_name .. " failed",
+          -- Only the first line: Lua errors end with a stack trace
+          body = (payload.error or "unknown error"):match("^[^\n]*"):sub(1, 200),
+        }
+      end
+      return {
+        title = "✅ " .. payload.automation_name .. " works again",
+        body = "After " .. payload.failed_runs .. " failed run(s)",
+      }
+    next: send_push
+
+  send_push:
+    type: http
+    method: POST
+    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
+    auth:
+      type: google_service_account
+      credentials: config/secrets/firebase-service-account.json
+      scopes:
+        - https://www.googleapis.com/auth/firebase.messaging
+    retries: 2
+    body:
+      message:
+        topic: automations
+        notification:
+          title: "{{ steps.build.title }}"
+          body: "{{ steps.build.body }}"
+        android:
+          priority: high
