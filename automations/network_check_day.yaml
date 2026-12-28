@@ -1,0 +1,25 @@
+meta:
+  id: network_check_day
+  name: Network check (Day)
+  description: Performs network checks, checked every day at 00:05.
+  enabled: true
+  example_payload:
+    mode: day
+
+mode: queued
+
+trigger:
+  type: cron
+  schedule: "5 0 * * *"
+  timezone: Europe/Berlin
+
+actions:
+  check_network:
+    type: function
+    runtime: python
+    file: netcheck/check.py
+    read_only: true # only reads: also runs in "Run dry"
+    timeout_ms: 60000
+    env: [OVELI_APP_DATABASE_URL]
+    input:
+      mode: day
