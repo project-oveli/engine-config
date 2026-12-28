@@ -32,7 +32,7 @@ Antworte als JSON-Objekt mit genau einem Eintrag pro Typ. Felder je Eintrag:
 """
 
 
-def handle(variables: dict, ctx: Context):
+def handle(_variables: dict, ctx: Context):
     """Reports the hosts whose stage changed since the last run."""
 
     api_key = ctx.env("OVELI_HETZNER_INFERENCE_TOKEN")

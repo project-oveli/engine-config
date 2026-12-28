@@ -6,7 +6,7 @@ from helper import PORT_RULES, clean, med, median, finding, windows, RULES
 from mikrotik import MIKROTIK_LEASE_DAYS_SQL, MIKROTIK_PORTS_SQL, MikrotikQueries
 
 
-class Analyzer:
+class Analyzer:  # pylint: disable=too-few-public-methods
     """Analyzer for network check findings."""
 
     def __init__(self, cur, mode):
