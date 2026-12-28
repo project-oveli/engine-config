@@ -34,8 +34,21 @@ jobs:
           ssh-key: ${{ secrets.SDK_DEPLOY_KEY }}
 
       - run: pip install ./.oveli-engine/sdk/python
-      - run: pip install -r functions/vault/requirements.txt
-      - run: pip install -r functions/netcheck/requirements.txt
       - run: pip install pytest pylint
-      - run: pytest functions/ --ignore=.oveli-engine
-      - run: pylint functions/ --ignore=.oveli-engine
+      - name: Install the packages of all functions
+        run: |
+          for file in functions/*/requirements.txt; do
+            pip install -r "$file"
+          done
+      - name: Lint and test each function
+        run: |
+          failed=0
+          for dir in functions/*/; do
+            echo "── $dir"
+            export PYTHONPATH="$dir"
+            pylint --recursive=y "$dir" --ignore=.oveli-engine || failed=1
+            code=0; python -m pytest "$dir" || code=$?
+            # 5: the function has no tests
+            if [ "$code" -ne 0 ] && [ "$code" -ne 5 ]; then failed=1; fi
+          done
+          exit "$failed"
