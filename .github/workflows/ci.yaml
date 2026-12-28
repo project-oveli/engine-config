@@ -35,6 +35,7 @@ jobs:
 
       - run: pip install ./.oveli-engine/sdk/python
       - run: pip install -r functions/vault/requirements.txt
+      - run: pip install -r functions/netcheck/requirements.txt
       - run: pip install pytest pylint
       - run: pytest functions/ --ignore=.oveli-engine
       - run: pylint functions/ --ignore=.oveli-engine
