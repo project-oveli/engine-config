@@ -23,3 +23,12 @@ actions:
     env: [OVELI_APP_DATABASE_URL]
     input:
       mode: day
+    next: run_inference
+
+  run_inference:
+    type: function
+    runtime: python
+    file: netcheck/inference.py
+    read_only: true
+    timeout_ms: 60000
+    env: [OVELI_HETZNER_INFERENCE_TOKEN]
