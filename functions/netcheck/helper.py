@@ -64,13 +64,14 @@ def clean(text):
     return re.sub(r"[^\w .:-]", "", text or "unknown")[:40]
 
 
-def windows(mode, now=datetime.now(TZ)):
+def windows(mode, now=None):
     """
     Returns the slots of the period and of the comparison, and the SQL parameters.
 
     A slot is the local time a day or an hour starts at, without a time zone.
     """
     length, base_len = MODES[mode]
+    now = now or datetime.now(TZ)
     midnight = datetime(now.year, now.month, now.day)
 
     if mode == "hour":
@@ -86,7 +87,7 @@ def windows(mode, now=datetime.now(TZ)):
         slot = "day"
 
     params = {
-        "tz": TZ,
+        "tz": TZ.key,
         "slot": slot,
         "start": slots[-1].replace(tzinfo=TZ),
         "end": end,

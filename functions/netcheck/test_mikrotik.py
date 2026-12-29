@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 
 import pytest
+from psycopg2.extensions import adapt
 
 import mikrotik
 from helper import windows
@@ -74,6 +75,9 @@ def test_connections():
 )
 def test_queries_get_all_parameters(sql):
     """`windows` returns every parameter, and all queries group by its slots."""
-    text = sql % {name: f"<{name}>" for name in windows("hour")[2]}
+    params = windows("hour")[2]
+    for value in params.values():
+        adapt(value)  # fails for types PostgreSQL does not know
+    text = sql % {name: f"<{name}>" for name in params}
     assert "date_trunc(<slot>," in text
     assert '"time" >= <start> AND "time" < <end>' in text

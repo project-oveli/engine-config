@@ -58,6 +58,7 @@ class Analyzer:  # pylint: disable=too-few-public-methods
             *self._check_new(data["samples"], names, period, history),
             *self._check_rules(data, names, period, base),
             *self._check_wired(params, mk.leases, data["samples"], period, history),
+            *self._check_ports(params, period, base),
         ]
         # Within an hour this would report everyone who leaves the house.
         if self.mode != "hour":
@@ -117,11 +118,11 @@ class Analyzer:  # pylint: disable=too-few-public-methods
                     "random_mac": mac[1] in "26AE",
                 }
 
-    def _check_ports(self, cur, params, period, base):
+    def _check_ports(self, params, period, base):
         """Yields ports with more link downs or errors than usual."""
-        cur.execute(MIKROTIK_PORTS_SQL, params)
+        self.cur.execute(MIKROTIK_PORTS_SQL, params)
         series = defaultdict(dict)
-        for day, metric, port, count in cur.fetchall():
+        for day, metric, port, count in self.cur.fetchall():
             series[metric, port][day] = count
 
         for (metric, port), days in series.items():

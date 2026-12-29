@@ -1,5 +1,6 @@
 """Tests of the network check function, without a database."""
 
+import time
 from unittest.mock import MagicMock
 
 import pytest
@@ -44,6 +45,33 @@ def test_nothing_found(monkeypatch, connect):
     analyze(monkeypatch, lambda: [])
     assert call("day") == {}
     connect.return_value.close.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    "hours_ago, reported",
+    [(1, False), (23, False), (23.99, True), (25, True), (None, True)],
+)
+def test_reports_again_after_ignore_hours(monkeypatch, connect, hours_ago, reported):
+    """The same finding is ignored for a day, another one of the device is not."""
+    other = {**FINDING, "kind": "High Upload"}
+    analyze(monkeypatch, lambda: [FINDING, other])
+    state = {}
+    if hours_ago:
+        state = {"reported": {"New Device|Guest": (time.time() - hours_ago * 3600) * 1000}}
+    ctx = context(env={"OVELI_APP_DATABASE_URL": URL}, state=state)
+    result = check.handle({"mode": "hour", "ignore_hours": 24}, ctx)
+    assert result == ([FINDING, other] if reported else [other])
+    connect.assert_called_once()
+
+
+def test_everything_ignored(monkeypatch, connect):
+    """The result is empty like without findings; without `ignore_hours` nothing is ignored."""
+    analyze(monkeypatch, lambda: [FINDING])
+    state = {"reported": {"New Device|Guest": time.time() * 1000}}
+    ctx = context(env={"OVELI_APP_DATABASE_URL": URL}, state=state)
+    assert check.handle({"mode": "hour", "ignore_hours": 24}, ctx) == {}
+    assert check.handle({"mode": "day"}, ctx) == [FINDING]
+    assert connect.call_count == 2
 
 
 def test_closes_the_connection_after_an_error(monkeypatch, connect):

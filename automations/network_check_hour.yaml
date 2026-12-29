@@ -23,6 +23,7 @@ actions:
     env: [OVELI_APP_DATABASE_URL]
     input:
       mode: hour
+      ignore_hours: 24
     next: run_inference
 
   run_inference:
@@ -34,3 +35,18 @@ actions:
     env: [OVELI_HETZNER_INFERENCE_TOKEN]
     input:
       mode: hour
+    next: remember
+
+  # Only after everything went out: otherwise the finding is reported again
+  remember:
+    type: lua
+    code: |
+      local now = now_ms()
+      local reported = {}
+      for key, time in pairs(state.get("reported") or {}) do
+        if now - time < 7 * 24 * 3600 * 1000 then reported[key] = time end
+      end
+      for _, found in ipairs(steps.check_network) do
+        reported[found.kind .. "|" .. found.key] = now
+      end
+      state.set("reported", reported)
