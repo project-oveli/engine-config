@@ -32,3 +32,83 @@ actions:
     read_only: true
     timeout_ms: 60000
     env: [OVELI_HETZNER_INFERENCE_TOKEN]
+    next: build
+
+  build:
+    type: lua
+    code: |
+      local MAX_CHARS = 1000 -- FCM: 4 KB max for the whole message
+      local ICONS = { low = "🟢", medium = "🟡", high = "🔴" }
+      local RANK = { low = 1, medium = 2, high = 3 }
+
+      -- One entry per kind: { kind, devices, explanation, urgency, next_step }
+      local insights = steps.run_inference
+      if #insights == 0 then return { send = false } end
+
+      -- Most urgent first
+      table.sort(insights, function(a, b)
+        if a.urgency ~= b.urgency then return RANK[a.urgency] > RANK[b.urgency] end
+        return a.kind < b.kind
+      end)
+
+      local title = ICONS[insights[1].urgency] .. " "
+      if #insights == 1 then
+        title = title .. insights[1].kind
+      else
+        title = title .. #insights .. " network anomalies"
+      end
+
+      local parts = {}
+      for _, found in ipairs(insights) do
+        local devices = table.concat(found.devices, ", ")
+        if #insights > 1 then
+          devices = ICONS[found.urgency] .. " " .. found.kind .. ": " .. devices
+        end
+        table.insert(parts, devices .. "\n" .. found.explanation .. "\n→ " .. found.next_step)
+      end
+
+      local body = table.concat(parts, "\n\n")
+      local cut = utf8.offset(body, MAX_CHARS + 1)
+      if cut and cut <= #body then body = body:sub(1, cut - 1) .. "…" end
+
+      return { send = true, title = title, body = body }
+    next: should_send
+
+  should_send:
+    type: condition
+    condition: steps.build.send
+    then: send_push
+
+  send_push:
+    type: http
+    method: POST
+    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
+    auth:
+      type: google_service_account
+      credentials: config/secrets/firebase-service-account.json
+      scopes:
+        - https://www.googleapis.com/auth/firebase.messaging
+    retries: 2
+    body:
+      message:
+        topic: automations
+        notification:
+          title: "{{ steps.build.title }}"
+          body: "{{ steps.build.body }}"
+        android:
+          priority: high
+    next: remember
+
+  # Only after everything went out: otherwise the finding is reported again
+  remember:
+    type: lua
+    code: |
+      local now = now_ms()
+      local reported = {}
+      for key, time in pairs(state.get("reported") or {}) do
+        if now - time < 7 * 24 * 3600 * 1000 then reported[key] = time end
+      end
+      for _, found in ipairs(steps.check_network) do
+        reported[found.kind .. "|" .. found.key] = now
+      end
+      state.set("reported", reported)
