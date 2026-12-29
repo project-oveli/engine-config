@@ -2,7 +2,7 @@ meta:
   id: network_check_day
   name: Network check (Day)
   description: Performs network checks, checked every day at 00:05.
-  enabled: true
+  enabled: false
   example_payload:
     mode: day
 

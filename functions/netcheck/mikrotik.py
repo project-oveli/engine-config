@@ -3,7 +3,7 @@
 from helper import clean
 
 MIKROTIK_LEASE_DAYS_SQL = """
-SELECT DISTINCT ("time" AT TIME ZONE %(tz)s)::date AS day,
+SELECT DISTINCT date_trunc(%(slot)s, "time" AT TIME ZONE %(tz)s) AS day,
        upper(metric_labels->>'mac_address') AS mac
 FROM metrics_hourly
 WHERE source = 'prometheus' AND metric_key = 'mktxp_dhcp_lease_info'
@@ -30,7 +30,7 @@ WITH h AS (
   SELECT *, lag(mx) OVER (PARTITION BY metric_key, port ORDER BY "time") AS prev
   FROM h
 )
-SELECT ("time" AT TIME ZONE %(tz)s)::date AS day, metric_key, port,
+SELECT date_trunc(%(slot)s, "time" AT TIME ZONE %(tz)s) AS day, metric_key, port,
        sum(CASE WHEN prev IS NULL THEN mx - mn
                 WHEN mx >= prev THEN mx - prev
                 ELSE mx END)::float8
@@ -68,7 +68,7 @@ WITH h AS (
                  ELSE mx END AS delta
   FROM l
 ), f AS (
-  SELECT ("time" AT TIME ZONE %(tz)s)::date AS day, mac, family,
+  SELECT date_trunc(%(slot)s, "time" AT TIME ZONE %(tz)s) AS day, mac, family,
          max(name) AS name,
          sum(delta) FILTER (WHERE metric = 'rx_bytes_total') AS up,
          sum(delta) FILTER (WHERE metric = 'tx_bytes_total') AS down,
@@ -85,7 +85,7 @@ GROUP BY 1, 2
 """
 
 MIKROTIK_CONN_SQL = """
-SELECT ("time" AT TIME ZONE %(tz)s)::date AS day,
+SELECT date_trunc(%(slot)s, "time" AT TIME ZONE %(tz)s) AS day,
        metric_labels->>'src_address' AS ip,
        max(metric_labels->>'dhcp_name'),
        (sum(value_sum) / nullif(sum(sample_count), 0))::float8
