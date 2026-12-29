@@ -17,6 +17,8 @@ class Analyzer:  # pylint: disable=too-few-public-methods
         """Runs the analysis and returns all findings."""
         period, base, params = windows(self.mode)
 
+        print("Running analysis in period:", period[0], "to", period[-1])
+
         names, all_days = {}, set()
         data = {
             k: defaultdict(dict)
