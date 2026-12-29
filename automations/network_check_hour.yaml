@@ -24,7 +24,12 @@ actions:
     input:
       mode: hour
       ignore_hours: 24
-    next: run_inference
+    next: check_findings
+
+  check_findings:
+    type: condition
+    condition: steps.check_network ~= nil and next(steps.check_network) ~= nil
+    then: run_inference
 
   run_inference:
     type: function

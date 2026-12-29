@@ -23,7 +23,12 @@ actions:
     env: [OVELI_APP_DATABASE_URL]
     input:
       mode: month
-    next: run_inference
+    next: check_findings
+
+  check_findings:
+    type: condition
+    condition: steps.check_network ~= nil and next(steps.check_network) ~= nil
+    then: run_inference
 
   run_inference:
     type: function
