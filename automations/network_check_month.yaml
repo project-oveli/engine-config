@@ -1,0 +1,34 @@
+meta:
+  id: network_check_month
+  name: Network check (Month)
+  description: Performs network checks, checked every month at 00:05.
+  enabled: true
+  example_payload:
+    mode: month
+
+mode: queued
+
+trigger:
+  type: cron
+  schedule: "5 0 1 * *"
+  timezone: Europe/Berlin
+
+actions:
+  check_network:
+    type: function
+    runtime: python
+    file: netcheck/check.py
+    read_only: true
+    timeout_ms: 60000
+    env: [OVELI_APP_DATABASE_URL]
+    input:
+      mode: month
+    next: run_inference
+
+  run_inference:
+    type: function
+    runtime: python
+    file: netcheck/inference.py
+    read_only: true
+    timeout_ms: 60000
+    env: [OVELI_HETZNER_INFERENCE_TOKEN]

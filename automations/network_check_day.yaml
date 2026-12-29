@@ -18,7 +18,7 @@ actions:
     type: function
     runtime: python
     file: netcheck/check.py
-    read_only: true # only reads: also runs in "Run dry"
+    read_only: true
     timeout_ms: 60000
     env: [OVELI_APP_DATABASE_URL]
     input:
