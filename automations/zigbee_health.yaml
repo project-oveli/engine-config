@@ -146,23 +146,11 @@ actions:
     then: push_silent
 
   push_silent:
-    type: http
-    method: POST
-    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
-    auth:
-      type: google_service_account
-      credentials: config/secrets/firebase-service-account.json
-      scopes:
-        - https://www.googleapis.com/auth/firebase.messaging
-    retries: 2
-    body:
-      message:
-        topic: automations
-        notification:
-          title: "{{ steps.collect.silent_title }}"
-          body: "{{ steps.collect.silent_body }}"
-        android:
-          priority: high
+    type: call
+    automation: send_mobile_push
+    input:
+      title: "{{ steps.collect.silent_title }}"
+      body: "{{ steps.collect.silent_body }}"
     next: remember_silent
 
   # Only after the push went out: a failed push is retried on the next check.
@@ -182,21 +170,11 @@ actions:
     then: push_battery
 
   push_battery:
-    type: http
-    method: POST
-    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
-    auth:
-      type: google_service_account
-      credentials: config/secrets/firebase-service-account.json
-      scopes:
-        - https://www.googleapis.com/auth/firebase.messaging
-    retries: 2
-    body:
-      message:
-        topic: automations
-        notification:
-          title: "{{ steps.collect.battery_title }}"
-          body: "{{ steps.collect.battery_body }}"
+    type: call
+    automation: send_mobile_push
+    input:
+      title: "{{ steps.collect.battery_title }}"
+      body: "{{ steps.collect.battery_body }}"
     next: remember_battery
 
   remember_battery:

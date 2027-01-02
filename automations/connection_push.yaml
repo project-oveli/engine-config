@@ -1,0 +1,47 @@
+# Push when the MQTT broker, PostgreSQL or the function runner is unreachable
+# for 2 minutes, and when it is back. Must not use `state`, MQTT or functions:
+# it has to work while any of them is down.
+
+meta:
+  id: connection_push
+  name: Connection push
+  description: Sends a push when MQTT, PostgreSQL or the function runner is lost or back.
+  enabled: true
+  example_payload:
+    event: lost
+    service: mqtt
+    target: broker.local:1883
+    error: "I/O: Connection refused"
+    since: "2026-12-20T12:00:00+01:00"
+
+trigger:
+  type: connection
+  # services: [mqtt]   # default: mqtt, storage and functions
+  lost_after: 2m
+  restored: true
+
+actions:
+  build:
+    type: lua
+    code: |
+      local names = { mqtt = "MQTT broker", storage = "PostgreSQL", functions = "Function runner" }
+      local name = names[payload.service] or payload.service
+      if payload.event == "lost" then
+        return {
+          title = "🔌 " .. name .. " unreachable",
+          body = (payload.target .. ": " .. (payload.error or "connection lost")):sub(1, 200),
+        }
+      end
+      return {
+        title = "✅ " .. name .. " reachable again",
+        body = payload.target .. " was down for " .. math.ceil(payload.down_for_s / 60) .. " min",
+      }
+    next: send_push
+
+  send_push:
+    type: call
+    automation: send_mobile_push
+    input:
+      title: "{{ steps.build.title }}"
+      body: "{{ steps.build.body }}"
+    next: remember

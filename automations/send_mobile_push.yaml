@@ -1,0 +1,26 @@
+meta:
+  id: send_mobile_push
+  name: Send mobile push
+
+trigger:
+  type: call
+
+actions:
+  send:
+    type: http
+    method: POST
+    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
+    auth:
+      type: google_service_account
+      credentials: config/secrets/firebase-service-account.json
+      scopes:
+        - https://www.googleapis.com/auth/firebase.messaging
+    retries: 2
+    body:
+      message:
+        topic: automations
+        notification:
+          title: "{{ payload.title }}"
+          body: "{{ payload.body }}"
+        android:
+          priority: high

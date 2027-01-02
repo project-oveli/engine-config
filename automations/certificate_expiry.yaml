@@ -41,23 +41,11 @@ actions:
     else: remember
 
   send_push:
-    type: http
-    method: POST
-    url: "https://fcm.googleapis.com/v1/projects/{{ vars.firebase.project_id }}/messages:send"
-    auth:
-      type: google_service_account
-      credentials: config/secrets/firebase-service-account.json
-      scopes:
-        - https://www.googleapis.com/auth/firebase.messaging
-    retries: 2
-    body:
-      message:
-        topic: automations
-        notification:
-          title: "{{ steps.check_certificates.title }}"
-          body: "{{ steps.check_certificates.body }}"
-        android:
-          priority: high
+    type: call
+    automation: send_mobile_push
+    input:
+      title: "{{ steps.check_certificates.title }}"
+      body: "{{ steps.check_certificates.body }}"
     next: remember
 
   # Only after the push went out: a failed push is retried the next day
