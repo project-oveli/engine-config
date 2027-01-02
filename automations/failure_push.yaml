@@ -40,4 +40,3 @@ actions:
     input:
       title: "{{ steps.build.title }}"
       body: "{{ steps.build.body }}"
-    next: remember

@@ -39,8 +39,20 @@ def _rules(per, upload, download, signal):
 
 # By the length of a slot. The signal varies more within a single hour.
 RULES = {
-    "day": _rules("Day", upload=500e6, download=5e9, signal=10), # upload = 500 MB, download = 5 GB, signal = 10 dBm
-    "hour": _rules("Hour", upload=50e6, download=1e9, signal=15), # upload = 50 MB, download = 1 GB, signal = 15 dBm
+    # upload = 500 MB, download = 5 GB, signal = 10 dBm
+    "day": _rules(
+        "Day",
+        upload=500e6,
+        download=5e9,
+        signal=10
+    ),
+    # upload = 50 MB, download = 1 GB, signal = 15 dBm
+    "hour": _rules(
+        "Hour",
+        upload=50e6,
+        download=1e9,
+        signal=15
+    ),
 }
 # Measurements in the period that make an unknown device count as new.
 NEW_DEVICE_SAMPLES = {"day": 20, "hour": 5}

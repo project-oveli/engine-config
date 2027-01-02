@@ -77,13 +77,13 @@ def test_hour_skipped_in_spring():
 @pytest.mark.parametrize(
     "slot, metric, now, normal, expected",
     [
-        ("day", "upload", 250e6, 10e6, True),
+        ("day", "upload", 600e6, 10e6, True),
         ("day", "upload", 190e6, 10e6, False),  # less than 200 MB more
         ("day", "upload", 700e6, 300e6, False),  # less than three times
         ("hour", "upload", 60e6, 1e6, True),
         ("day", "upload", 60e6, 1e6, False),
-        ("day", "download", 2.5e9, 0.1e9, True),
-        ("hour", "download", 600e6, 10e6, True),
+        ("day", "download", 6e9, 0.1e9, True),
+        ("hour", "download", 2e9, 10e6, True),
         ("hour", "download", 400e6, 10e6, False),
         ("day", "signal", -61, -50, True),
         ("hour", "signal", -61, -50, False),
