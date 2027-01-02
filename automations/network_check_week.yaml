@@ -10,7 +10,7 @@ mode: queued
 
 trigger:
   type: cron
-  schedule: "5 0 * * 1"
+  schedule: "5 0 * * Mon"
   timezone: Europe/Berlin
 
 actions:
